@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-    <addon id="plugin.video.doofree" version="5.4.0" name="DooFree" provider-name="Mpie">
+    <addon id="plugin.video.doofree" version="5.4.1" name="DooFree" provider-name="Mpie">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="17.9.910" />
@@ -26,8 +26,8 @@
                 <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             </assets>
             <news>
-                V5.4.0 - Channels and categories now come from a configuration file in the
-                repository, so a dead channel can be fixed without updating the addon.
+                V5.4.1 - Episodes of shows and series play again: the source site changed its
+                episode links, which the addon could no longer open.
             </news>
         </extension>
     </addon>

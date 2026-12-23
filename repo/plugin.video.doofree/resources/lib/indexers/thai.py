@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import sys, re, json, urllib
-from urllib.parse import parse_qsl, urlparse
+from urllib.parse import parse_qsl, urljoin, urlparse
 
 try:
     action = dict(parse_qsl(sys.argv[2].replace('?', '')))['action']
@@ -168,7 +168,9 @@ class thai:
         for li in r:
             # Skip entries that do not carry both a link and a title.
             try:
-                href = client.parseDOM(li, 'a', ret='href')[0]
+                # The site now links episodes by path ("/seesantv2020/player-...");
+                # Kodi can only fetch absolute URLs.
+                href = self.absolute(client.parseDOM(li, 'a', ret='href')[0])
                 anchor = client.parseDOM(li, 'a')[0]
                 name = re.compile('<i class="fas fa-play-circle-player "></i> (.+)').findall(anchor)[0]
             except IndexError:
@@ -229,6 +231,7 @@ class thai:
     '''
 
     def source_page(self, url, name, image):
+        url = self.absolute(url)
         try:
             result = client.request(url, cookie=self.get_cookies(geo_check=True),
                                     headers=self.get_headers(url))
@@ -246,6 +249,10 @@ class thai:
         # The resume point is stored under the page URL: the resolved video URL
         # carries a session token and differs on every play.
         player.player().playStream(name, videoUrl + '|Referer:' + url, image, resume_url=url)
+
+    def absolute(self, url):
+        """Resolve a site-relative link against seesantv."""
+        return urljoin(self.img1, url or '')
 
     def full_quality(self, video_url):
         """Swap the downscaled `...s.mp4` file for the full-size one.
