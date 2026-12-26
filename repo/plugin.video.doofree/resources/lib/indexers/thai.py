@@ -27,6 +27,16 @@ def _quote(value):
     return urllib.parse.quote_plus(value if value is not None else '')
 
 
+# How far back to look for the next episode; the site lists ten per page.
+MAX_LOOKUP_PAGES = 40
+
+
+def episode_number(name):
+    """The number in "24-DEC ตอนที่ 8" or "EP.4", or None for films and specials."""
+    match = re.search(r'(?:ตอนที่|\bEP\.?)\s*(\d+)', name or '', re.IGNORECASE)
+    return int(match.group(1)) if match else None
+
+
 class thai:
     def __init__(self):
         self.list = []
@@ -146,26 +156,12 @@ class thai:
         item.setInfo(type="Video", infoLabels={"Title": name, "OriginalTitle": name})
         control.addItem(handle=int(sys.argv[1]), url='%s%s' % (sysaddon, query), listitem=item, isFolder=True)
 
-    '''
-    List all shows episodes
-    Page starts at 0
-    '''
-
-    def list_episodes(self, catid, showid, page, image):
-        syshandle = int(sys.argv[1])
-        page = _int(page, 1)
+    def fetch_episodes(self, showid, page, image=''):
+        """One page of episodes, newest first. Raises when the site has no such page."""
         url = self.episodes_link % (showid, page)
-
-        try:
-            result = client.request(url, headers=self.get_headers(url), cookie=self.get_cookies())
-            data = json.loads(result)
-            r = client.parseDOM(data['list'], 'li')
-        except Exception:
-            control.infoDialog('Could not load the episode list', icon='ERROR')
-            control.directory(syshandle, succeeded=False)
-            return
-
-        for li in r:
+        result = client.request(url, headers=self.get_headers(url), cookie=self.get_cookies())
+        episodes = []
+        for li in client.parseDOM(json.loads(result)['list'], 'li'):
             # Skip entries that do not carry both a link and a title.
             try:
                 # The site now links episodes by path ("/seesantv2020/player-...");
@@ -175,7 +171,42 @@ class thai:
                 name = re.compile('<i class="fas fa-play-circle-player "></i> (.+)').findall(anchor)[0]
             except IndexError:
                 continue
-            self.list.append({'name': name, 'page_url': href, 'url': _quote(href), 'image': image})
+            episodes.append({'name': name, 'page_url': href, 'url': _quote(href), 'image': image})
+        return episodes
+
+    def next_episode(self, url, name, image):
+        """The episode numbered one higher, or None (films have no number)."""
+        number = episode_number(name)
+        showid = bookmarks.show_id(url)
+        if number is None or not (showid or '').isdigit():
+            return None
+        for page in range(1, MAX_LOOKUP_PAGES + 1):
+            try:
+                episodes = self.fetch_episodes(showid, page, image)
+            except Exception:
+                return None
+            numbers = [episode_number(episode['name']) for episode in episodes]
+            if number + 1 in numbers:
+                found = episodes[numbers.index(number + 1)]
+                return {'name': found['name'], 'url': found['page_url'], 'image': image}
+            if not episodes or any(n is not None and n <= number for n in numbers):
+                return None
+        return None
+
+    '''
+    List all shows episodes
+    Page starts at 0
+    '''
+
+    def list_episodes(self, catid, showid, page, image, show=''):
+        syshandle = int(sys.argv[1])
+        page = _int(page, 1)
+        try:
+            self.list = self.fetch_episodes(showid, page, image)
+        except Exception:
+            control.infoDialog('Could not load the episode list', icon='ERROR')
+            control.directory(syshandle, succeeded=False)
+            return
 
         if not self.list:
             control.infoDialog('No episodes on this page')
@@ -185,8 +216,8 @@ class thai:
         for episode in self.list:
             name = episode['name']
             page_url = episode['page_url']
-            query = '?action=sourcePage&image=%s&url=%s&name=%s' % (
-                _quote(episode['image']), episode['url'], _quote(name))
+            query = '?action=sourcePage&image=%s&url=%s&name=%s&show=%s' % (
+                _quote(episode['image']), episode['url'], _quote(name), _quote(show))
             url = '%s%s' % (sysaddon, query)
 
             # A part-watched episode shows how far you got and can be reset from
@@ -215,14 +246,15 @@ class thai:
 
         # Same as the show list: page on while pages keep returning episodes, and
         # carry the artwork along so paged listings keep their poster.
-        base = '?action=listEpisodes&catid=%s&showid=%s&image=%s' % (
-            _quote(catid), _quote(showid), _quote(image))
+        base = '?action=listEpisodes&name=%s&catid=%s&showid=%s&image=%s' % (
+            _quote(show), _quote(catid), _quote(showid), _quote(image))
         self.add_page_item('Next page', '%s&page=%d' % (base, page + 1))
         if page > 1:
             self.add_page_item('Previous page', '%s&page=%d' % (base, page - 1))
 
         control.content(syshandle, 'episodes')
-        control.directory(syshandle, cacheToDisc=True)
+        # Not cached: the resume times in the labels change with every viewing.
+        control.directory(syshandle, cacheToDisc=False)
         views.set_view('episodes', {'skin.estuary': 55, 'skin.confluence': 50})
 
     '''
@@ -230,25 +262,74 @@ class thai:
     Start playing the video
     '''
 
-    def source_page(self, url, name, image):
-        url = self.absolute(url)
+    def source_page(self, url, name, image, show=''):
+        """Play an episode, and the ones after it for as long as the viewer stays."""
+        episode, ask = {'url': self.absolute(url), 'name': name}, True
+        while episode:
+            page_url, title = episode['url'], episode['name']
+            video_url = self.resolve(page_url)
+            if not video_url:
+                break
+            # The resume point is stored under the page URL: the resolved video
+            # URL carries a session token and differs on every play.
+            episode = player.player().playStream(
+                title, video_url + '|Referer:' + page_url, image, resume_url=page_url, show=show,
+                find_next=lambda: self.next_episode(page_url, title, image), ask=ask)
+            ask = False
+
+        # Show the new resume times when the viewer is back in one of our lists.
+        if control.infoLabel('Container.FolderPath').startswith(sysaddon):
+            control.refresh()
+
+    def resolve(self, url):
+        """The video behind an episode page, or None after telling the viewer why."""
         try:
             result = client.request(url, cookie=self.get_cookies(geo_check=True),
                                     headers=self.get_headers(url))
-            vidFile = re.compile('file: "(.+?)"').findall(result.decode('utf-8'))[0]
+            return self.full_quality(re.compile('file: "(.+?)"').findall(result.decode('utf-8'))[0])
         except IndexError:
             # No `file:` in the page: the session is refused or the page changed.
             control.infoDialog('No playable stream found for this episode', icon='ERROR')
-            return
         except Exception:
             control.infoDialog('Could not reach the source page', icon='ERROR')
-            return
+        return None
 
-        videoUrl = self.full_quality(vidFile)
+    def continue_watching(self):
+        """Every show that was left halfway, latest first."""
+        syshandle = int(sys.argv[1])
+        for entry in bookmarks.continue_watching():
+            number = episode_number(entry['name'])
+            left = int((entry['duration'] - entry['position']) // 60)
+            if entry['position'] <= 0:
+                status = 'Up next'
+            elif left > 0:
+                status = '%d min left' % left
+            else:
+                status = bookmarks.time_label(entry['position'])
+            if number is not None:
+                status = 'Ep %d  \u00b7  %s' % (number, status)
+            title = entry['show'] or entry['name']
 
-        # The resume point is stored under the page URL: the resolved video URL
-        # carries a session token and differs on every play.
-        player.player().playStream(name, videoUrl + '|Referer:' + url, image, resume_url=url)
+            item = control.item('[COLOR gold]%s[/COLOR][CR]%s' % (status, title))
+            item.setArt({'icon': entry['image'], 'thumb': entry['image']})
+            if not addonFanart == None: item.setProperty('Fanart_Image', addonFanart)
+            item.setInfo(type="Video", infoLabels={"Title": title})
+            url = _quote(entry['url'])
+            menu = [('DooFree: remove from this list',
+                     'RunPlugin(%s?action=clearShow&url=%s)' % (sysaddon, url))]
+            showid = bookmarks.show_id(entry['url'])
+            if showid.isdigit():
+                menu.insert(0, ('DooFree: all episodes',
+                                'Container.Update(%s?action=listEpisodes&name=%s&showid=%s&image=%s&page=1)' % (
+                                    sysaddon, _quote(entry['show']), showid, _quote(entry['image']))))
+            item.addContextMenuItems(menu)
+            control.addItem(handle=syshandle, isFolder=False, listitem=item,
+                            url='%s?action=sourcePage&image=%s&url=%s&name=%s&show=%s' % (
+                                sysaddon, _quote(entry['image']), url, _quote(entry['name']), _quote(entry['show'])))
+
+        control.content(syshandle, 'tvshows')
+        control.directory(syshandle, cacheToDisc=False)
+        views.set_view('tvshows', {'skin.estuary': 500, 'skin.confluence': 500})
 
     def absolute(self, url):
         """Resolve a site-relative link against seesantv."""

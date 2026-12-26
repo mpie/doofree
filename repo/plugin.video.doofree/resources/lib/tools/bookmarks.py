@@ -13,6 +13,7 @@ when you come back a week later.
 """
 
 import hashlib
+import re
 import time
 
 try:
@@ -46,6 +47,11 @@ def _connect():
         "id TEXT PRIMARY KEY, position REAL, duration REAL, "
         "name TEXT, image TEXT, updated INTEGER)"
     )
+    # Added in 5.5.0: what "Continue watching" needs to reopen an episode.
+    known = {row[1] for row in conn.execute("PRAGMA table_info(bookmark)")}
+    for column in ('url', 'show'):
+        if column not in known:
+            conn.execute("ALTER TABLE bookmark ADD COLUMN %s TEXT" % column)
     return conn
 
 
@@ -78,7 +84,42 @@ def get(url):
     return float(row[0] or 0), float(row[1] or 0)
 
 
-def save(url, position, duration, name='', image=''):
+def show_id(url):
+    """The show an episode page belongs to: /player-<show>-<episode>."""
+    match = re.search(r'player-(\d+)-', url or '')
+    return match.group(1) if match else url
+
+
+def continue_watching(limit=50):
+    """Where to pick up again: the latest episode per show, newest first."""
+    try:
+        conn = _connect()
+        rows = conn.execute(
+            "SELECT url, show, name, image, position, duration FROM bookmark "
+            "WHERE url IS NOT NULL ORDER BY updated DESC, rowid DESC"
+        ).fetchall()
+        conn.close()
+    except Exception:
+        return []
+
+    seen, items = set(), []
+    for url, show, name, image, position, duration in rows:
+        key = show_id(url)
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append({'url': url, 'show': show or '', 'name': name or '', 'image': image or '',
+                      'position': float(position or 0), 'duration': float(duration or 0)})
+    return items[:limit]
+
+
+def save_next(url, name='', image='', show=''):
+    """Queue an episode that was not started yet, so the show stays in the list."""
+    if get(url)[0] <= 0:
+        _write(url, 0.0, 0.0, name, image, show)
+
+
+def save(url, position, duration, name='', image='', show=''):
     """Store a resume point, or drop it when the item is (nearly) finished."""
     key = item_id(url)
     if key is None:
@@ -88,18 +129,22 @@ def save(url, position, duration, name='', image=''):
     duration = float(duration or 0)
 
     if position < MIN_RESUME_SECONDS:
-        clear(url)
+        # Barely started: no resume point, but a queued episode stays queued.
         return
     if duration > 0 and position >= duration * WATCHED_FRACTION:
         clear(url)
         return
 
+    _write(url, position, duration, name, image, show)
+
+
+def _write(url, position, duration, name, image, show):
     try:
         conn = _connect()
         conn.execute(
-            "REPLACE INTO bookmark (id, position, duration, name, image, updated) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (key, position, duration, name, image, int(time.time())),
+            "REPLACE INTO bookmark (id, position, duration, name, image, updated, url, show) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (item_id(url), position, duration, name, image, int(time.time()), url, show),
         )
         conn.commit()
         conn.close()
@@ -115,6 +160,19 @@ def clear(url):
     try:
         conn = _connect()
         conn.execute("DELETE FROM bookmark WHERE id = ?", (key,))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
+def clear_show(url):
+    """Forget every resume point of the show this episode belongs to."""
+    try:
+        conn = _connect()
+        rows = conn.execute("SELECT id, url FROM bookmark WHERE url IS NOT NULL").fetchall()
+        conn.executemany("DELETE FROM bookmark WHERE id = ?",
+                         [(key,) for key, other in rows if show_id(other) == show_id(url)])
         conn.commit()
         conn.close()
     except Exception:

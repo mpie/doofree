@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol always="true">201</defaultcontrol>
+	<controls>
+		<control type="group">
+			<left>1140</left>
+			<top>720</top>
+			<animation effect="fade" start="0" end="100" time="250">WindowOpen</animation>
+			<animation effect="slide" start="60,0" end="0,0" time="300" tween="cubic" easing="out">WindowOpen</animation>
+			<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
+			<control type="image">
+				<width>720</width>
+				<height>300</height>
+				<texture>doofree-card.png</texture>
+			</control>
+			<control type="image">
+				<left>24</left>
+				<top>24</top>
+				<width>150</width>
+				<height>150</height>
+				<aspectratio>scale</aspectratio>
+				<texture background="true" fallback="DefaultTVShows.png">$INFO[Window.Property(image)]</texture>
+			</control>
+			<control type="label">
+				<left>198</left>
+				<top>20</top>
+				<width>498</width>
+				<height>40</height>
+				<font>font27</font>
+				<textcolor>FFFF7FAE</textcolor>
+				<label>Up next in $INFO[Window.Property(seconds)] s</label>
+			</control>
+			<control type="label">
+				<left>198</left>
+				<top>66</top>
+				<width>498</width>
+				<height>48</height>
+				<font>font37</font>
+				<textcolor>FFFFFFFF</textcolor>
+				<scroll>true</scroll>
+				<label>$INFO[Window.Property(show)]</label>
+			</control>
+			<control type="label">
+				<left>198</left>
+				<top>122</top>
+				<width>498</width>
+				<height>40</height>
+				<font>font27</font>
+				<textcolor>FFC9D1DE</textcolor>
+				<scroll>true</scroll>
+				<label>$INFO[Window.Property(episode)]</label>
+			</control>
+			<control type="group">
+				<top>196</top>
+				<control type="button" id="201">
+					<left>24</left>
+					<width>324</width>
+					<height>72</height>
+					<font>font27</font>
+					<align>center</align>
+					<aligny>center</aligny>
+					<textcolor>FFFFFFFF</textcolor>
+					<focusedcolor>FFFFFFFF</focusedcolor>
+					<texturefocus>doofree-button-focus.png</texturefocus>
+					<texturenofocus>doofree-button.png</texturenofocus>
+					<label>Play now</label>
+					<onleft>202</onleft>
+					<onright>202</onright>
+				</control>
+				<control type="button" id="202">
+					<left>372</left>
+					<width>324</width>
+					<height>72</height>
+					<font>font27</font>
+					<align>center</align>
+					<aligny>center</aligny>
+					<textcolor>FFFFFFFF</textcolor>
+					<focusedcolor>FFFFFFFF</focusedcolor>
+					<texturefocus>doofree-button-focus.png</texturefocus>
+					<texturenofocus>doofree-button.png</texturenofocus>
+					<label>Cancel</label>
+					<onleft>201</onleft>
+					<onright>201</onright>
+				</control>
+			</control>
+			<control type="image" id="301">
+				<left>24</left>
+				<top>283</top>
+				<width>672</width>
+				<height>6</height>
+				<texture colordiffuse="FFFF4E8B">doofree-white.png</texture>
+			</control>
+		</control>
+	</controls>
+</window>

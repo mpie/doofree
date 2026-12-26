@@ -30,6 +30,8 @@ premiered = params.get('premiered')
 
 url = params.get('url')
 
+show = params.get('show') or ''
+
 image = params.get('image')
 
 meta = params.get('meta')
@@ -87,11 +89,28 @@ elif action == 'listShows':
 
 elif action == 'listEpisodes':
     from resources.lib.indexers import thai
-    thai.thai().list_episodes(catid, showid, page, image)
+    thai.thai().list_episodes(catid, showid, page, image, name or '')
+
+elif action == 'sourcePage' and int(sys.argv[1]) >= 0:
+    # Started from a favourite or a remote app: Kodi then waits, spinner on
+    # screen, until this script ends - and it lives as long as the episode.
+    # Hand over to a run Kodi does not wait for.
+    import xbmc, xbmcgui, xbmcplugin
+    xbmcplugin.setResolvedUrl(int(sys.argv[1]), False, xbmcgui.ListItem())
+    xbmc.executebuiltin('RunPlugin(%s%s)' % (sys.argv[0], sys.argv[2]))
 
 elif action == 'sourcePage':
     from resources.lib.indexers import thai
-    thai.thai().source_page(url, name, image)
+    thai.thai().source_page(url, name, image, show)
+
+elif action == 'continueWatching':
+    from resources.lib.indexers import thai
+    thai.thai().continue_watching()
+
+elif action == 'clearShow':
+    from resources.lib.tools import bookmarks, control
+    bookmarks.clear_show(url)
+    control.refresh()
 
 elif action == 'clearResume':
     from resources.lib.tools import bookmarks, control

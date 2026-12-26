@@ -3,7 +3,7 @@
 import os, sys, xbmcaddon
 from urllib.parse import quote_plus
 
-from resources.lib.tools import control, remote_config, views
+from resources.lib.tools import bookmarks, control, remote_config, views
 
 sysaddon = sys.argv[0]
 syshandle = int(sys.argv[1])
@@ -13,20 +13,23 @@ addonFanart = control.addonFanart()
 queueMenu = 'Queue'
 
 def root():
-    add_directory_item('Live TV', 'thaiLiveTV', 'root_thaitv.png', 'DefaultMovies.png')
-    add_directory_item('Shows', 'thaiShows', 'root_thaishows.png', 'DefaultMovies.png',
+    if bookmarks.continue_watching(1):
+        add_directory_item('Continue watching', 'continueWatching', 'home_continue.png', 'DefaultInProgressShows.png')
+    add_directory_item('Live TV', 'thaiLiveTV', 'home_live.png', 'DefaultMovies.png')
+    add_directory_item('Shows', 'thaiShows', 'home_shows.png', 'DefaultMovies.png',
                        context_items=[('DooFree: clear all resume points',
                                        'RunPlugin(%s?action=clearAllResume)' % sysaddon)])
-    end_directory(WALL)
+    # Not cached: "Continue watching" comes and goes.
+    end_directory(WALL, cache=False)
 
 
 WALL = {'skin.estuary': 500, 'skin.confluence': 500}
 LIST = {'skin.estuary': 55, 'skin.confluence': 50}
 
 
-def end_directory(view=LIST):
+def end_directory(view=LIST, cache=True):
     control.content(syshandle, 'addons')
-    control.directory(syshandle, cacheToDisc=True)
+    control.directory(syshandle, cacheToDisc=cache)
     views.set_view('addons', view)
 
 

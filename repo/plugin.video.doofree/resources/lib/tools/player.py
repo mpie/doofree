@@ -1,8 +1,11 @@
 # -*- coding: utf-8 -*-
 
+import threading
+import time
+
 import xbmc
 
-from resources.lib.tools import bookmarks, control
+from resources.lib.tools import bookmarks, control, upnext
 
 # How long to wait for a stream to open before giving up on resuming it.
 START_TIMEOUT_SECONDS = 45
@@ -11,7 +14,14 @@ START_TIMEOUT_SECONDS = 45
 SEEK_TIMEOUT_SECONDS = 20
 
 # How often the position is sampled while playing.
-POLL_SECONDS = 5
+POLL_SECONDS = 1
+
+# How often it is written down, so a power cut costs half a minute at most.
+SAVE_SECONDS = 30
+
+# When to look up the next episode, and when to announce it.
+LOOKUP_SECONDS = 90
+UP_NEXT_SECONDS = 15
 
 
 class player(xbmc.Player):
@@ -19,8 +29,8 @@ class player(xbmc.Player):
 
     Kodi clears the playback position before `onPlayBackStopped` runs, so asking
     for it there returns nothing. Instead the plugin process stays alive for the
-    length of the film and samples the position every few seconds; the last
-    sample is what gets written when playback ends.
+    length of the film and samples the position every second. The callbacks only
+    raise a flag; saving and moving on happen in one place, the monitor loop.
     """
 
     def __init__(self):
@@ -31,6 +41,8 @@ class player(xbmc.Player):
         self.current_time = 0.0
         self.total_time = 0.0
         self.finished = False
+        self.ended = False
+        self.show = ''
 
     # ------------------------------------------------------------------
     # Public API
@@ -41,8 +53,11 @@ class player(xbmc.Player):
         control.playlist.clear()
         self.play(url, self._list_item(name, url, image))
 
-    def playStream(self, name, url, image, resume_url=None):
+    def playStream(self, name, url, image, resume_url=None, show='', find_next=None, ask=True):
         """Play a film or episode, offering to resume where it was stopped.
+
+        `find_next` looks up the episode after this one. Returns that episode
+        when it should play now, otherwise None.
 
         `url` is the resolved stream (it may carry a `|Referer:` suffix for Kodi),
         `resume_url` is the stable page URL the resume point is stored under.
@@ -50,14 +65,15 @@ class player(xbmc.Player):
         self.resume_url = resume_url or url
         self.name = name
         self.image = image
+        self.show = show
 
         position, duration = bookmarks.get(self.resume_url)
 
         offset = 0.0
         if position >= bookmarks.MIN_RESUME_SECONDS:
-            choice = self._ask_resume(position)
+            choice = self._ask_resume(position) if ask else True
             if choice is None:
-                return
+                return None
             if choice:
                 offset = bookmarks.resume_offset(position)
 
@@ -71,17 +87,17 @@ class player(xbmc.Player):
 
         control.playlist.clear()
         self.play(url, item)
-        self._monitor(offset)
+        return self._monitor(offset, find_next)
 
     # ------------------------------------------------------------------
     # Kodi callbacks
     # ------------------------------------------------------------------
 
     def onPlayBackEnded(self):
-        """Reached the end of the file: there is nothing left to resume."""
+        self.ended = self.finished = True
+
+    def onPlayBackStopped(self):
         self.finished = True
-        if self.resume_url:
-            bookmarks.clear(self.resume_url)
 
     def onPlayBackError(self):
         self.finished = True
@@ -108,26 +124,82 @@ class player(xbmc.Player):
         item.setProperty('IsPlayable', 'true')
         return item
 
-    def _monitor(self, offset):
-        """Follow the playback until it stops, remembering the last position."""
+    def _monitor(self, offset, find_next):
+        """Follow the playback until it stops; returns the episode to play next."""
         monitor = xbmc.Monitor()
 
         if not self._wait_for_playback(monitor):
-            return
+            return None
 
         if offset:
             self._seek(offset, monitor)
 
-        while self.isPlayingVideo() and not self.finished:
-            try:
-                self.current_time = self.getTime()
-                self.total_time = self.getTotalTime()
-            except Exception:
-                pass
-            if monitor.waitForAbort(POLL_SECONDS):
-                break
+        lookup = _Lookup(find_next)
+        card = None
+        cancelled = play_now = False
+        last_save = time.monotonic()
 
-        self._store()
+        try:
+            while not self.finished and self.isPlayingVideo():
+                try:
+                    self.current_time = self.getTime()
+                    self.total_time = self.getTotalTime()
+                except Exception:
+                    pass
+
+                if time.monotonic() - last_save >= SAVE_SECONDS:
+                    self._store()
+                    last_save = time.monotonic()
+
+                left = self.total_time - self.current_time if self.total_time > 0 else None
+                if left is not None and left <= LOOKUP_SECONDS:
+                    lookup.start()
+
+                if card is None and left is not None and left <= UP_NEXT_SECONDS \
+                        and lookup.result and not cancelled and upnext.enabled():
+                    card = upnext.show(lookup.result, self.show)
+                if card is not None:
+                    if card.choice == upnext.PLAY:
+                        play_now = True
+                        break
+                    if card.choice == upnext.CANCEL:
+                        cancelled = True
+                    if cancelled or left > UP_NEXT_SECONDS + 5:  # cancelled or skipped back
+                        card.close()
+                        card = None
+                    else:
+                        card.update(left, UP_NEXT_SECONDS)
+
+                if monitor.waitForAbort(0.2 if card is not None else POLL_SECONDS):
+                    break
+
+            # Kodi can report "not playing" just before it says why.
+            for _ in range(10):
+                if self.finished or play_now or monitor.waitForAbort(0.1):
+                    break
+        finally:
+            if card is not None:
+                card.close()
+
+        if not (self.ended or play_now):
+            self._store()
+            return None
+
+        if play_now:
+            # Let this one stop first, or the next player would follow it instead.
+            self.stop()
+            for _ in range(50):
+                if self.finished or monitor.waitForAbort(0.1):
+                    break
+
+        bookmarks.clear(self.resume_url)
+        following = lookup.wait()
+        if not following:
+            return None
+        bookmarks.save_next(following['url'], following['name'], self.image, self.show)
+        if play_now or (upnext.enabled() and not cancelled):
+            return following
+        return None
 
     def _wait_for_playback(self, monitor):
         """Wait for the stream to actually open; Thai sources can be slow."""
@@ -161,8 +233,33 @@ class player(xbmc.Player):
             pass
 
     def _store(self):
-        if self.finished or not self.resume_url or self.current_time <= 0:
+        if not self.resume_url or self.current_time <= 0:
             return
-        bookmarks.save(
-            self.resume_url, self.current_time, self.total_time, self.name, self.image
-        )
+        bookmarks.save(self.resume_url, self.current_time, self.total_time,
+                       self.name, self.image, self.show)
+
+
+class _Lookup:
+    """Fetches the next episode in the background, so playback keeps being followed."""
+
+    def __init__(self, find_next):
+        self.find_next = find_next
+        self.result = None
+        self.thread = None
+
+    def start(self):
+        if self.thread is None and self.find_next:
+            self.thread = threading.Thread(target=self._run, daemon=True)
+            self.thread.start()
+
+    def _run(self):
+        try:
+            self.result = self.find_next()
+        except Exception:
+            self.result = None
+
+    def wait(self):
+        self.start()
+        if self.thread is not None:
+            self.thread.join(20)
+        return self.result
