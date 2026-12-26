@@ -2,6 +2,7 @@
 <settings>
     <category label="General">
         <setting id="autoplay.next" type="bool" label="Play the next episode automatically" default="true" />
+        <setting id="start.open" type="bool" label="Open DooFree when Kodi starts" default="false" />
         <setting id="movie.viewtype" type="select" label="Movies viewtype" values="Wall|WideList|Fanart|List|Poster|Shift|InfoWall" default="Wall" />
         <setting id="tvshows.viewtype" type="select" label="TV shows viewtype" values="Wall|WideList|Fanart|List|Poster|Shift|InfoWall|Banner" default="InfoWall" />
     </category>

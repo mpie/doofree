@@ -34,7 +34,7 @@ WATCHED_FRACTION = 0.92
 REWIND_SECONDS = 10
 
 
-def _connect():
+def connect():
     """Open the bookmark database, creating it on first use.
 
     `control.dataPath` is a `special://` path, which sqlite3 cannot open, so it
@@ -52,6 +52,7 @@ def _connect():
     for column in ('url', 'show'):
         if column not in known:
             conn.execute("ALTER TABLE bookmark ADD COLUMN %s TEXT" % column)
+    conn.execute("CREATE TABLE IF NOT EXISTS watched (id TEXT PRIMARY KEY, updated INTEGER)")
     return conn
 
 
@@ -71,7 +72,7 @@ def get(url):
         return 0.0, 0.0
 
     try:
-        conn = _connect()
+        conn = connect()
         row = conn.execute(
             "SELECT position, duration FROM bookmark WHERE id = ?", (key,)
         ).fetchone()
@@ -93,7 +94,7 @@ def show_id(url):
 def continue_watching(limit=50):
     """Where to pick up again: the latest episode per show, newest first."""
     try:
-        conn = _connect()
+        conn = connect()
         rows = conn.execute(
             "SELECT url, show, name, image, position, duration FROM bookmark "
             "WHERE url IS NOT NULL ORDER BY updated DESC, rowid DESC"
@@ -133,6 +134,7 @@ def save(url, position, duration, name='', image='', show=''):
         return
     if duration > 0 and position >= duration * WATCHED_FRACTION:
         clear(url)
+        set_watched(url)
         return
 
     _write(url, position, duration, name, image, show)
@@ -140,7 +142,7 @@ def save(url, position, duration, name='', image='', show=''):
 
 def _write(url, position, duration, name, image, show):
     try:
-        conn = _connect()
+        conn = connect()
         conn.execute(
             "REPLACE INTO bookmark (id, position, duration, name, image, updated, url, show) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -152,13 +154,36 @@ def _write(url, position, duration, name, image, show):
         pass
 
 
+def set_watched(url, watched=True):
+    try:
+        conn = connect()
+        if watched:
+            conn.execute("REPLACE INTO watched (id, updated) VALUES (?, ?)", (item_id(url), int(time.time())))
+        else:
+            conn.execute("DELETE FROM watched WHERE id = ?", (item_id(url),))
+        conn.commit()
+        conn.close()
+    except Exception:
+        pass
+
+
+def is_watched(url):
+    try:
+        conn = connect()
+        row = conn.execute("SELECT 1 FROM watched WHERE id = ?", (item_id(url),)).fetchone()
+        conn.close()
+        return row is not None
+    except Exception:
+        return False
+
+
 def clear(url):
     """Forget the resume point for one item."""
     key = item_id(url)
     if key is None:
         return
     try:
-        conn = _connect()
+        conn = connect()
         conn.execute("DELETE FROM bookmark WHERE id = ?", (key,))
         conn.commit()
         conn.close()
@@ -169,7 +194,7 @@ def clear(url):
 def clear_show(url):
     """Forget every resume point of the show this episode belongs to."""
     try:
-        conn = _connect()
+        conn = connect()
         rows = conn.execute("SELECT id, url FROM bookmark WHERE url IS NOT NULL").fetchall()
         conn.executemany("DELETE FROM bookmark WHERE id = ?",
                          [(key,) for key, other in rows if show_id(other) == show_id(url)])
@@ -182,7 +207,7 @@ def clear_show(url):
 def clear_all():
     """Forget every resume point."""
     try:
-        conn = _connect()
+        conn = connect()
         conn.execute("DELETE FROM bookmark")
         conn.commit()
         conn.close()

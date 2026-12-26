@@ -39,7 +39,7 @@ class Card(xbmcgui.WindowXMLDialog):
 def show(episode, show_name):
     card = Card('doofree-upnext.xml', xbmcaddon.Addon().getAddonInfo('path'), 'default', '1080i')
     card.setProperty('show', show_name or 'DooFree')
-    card.setProperty('episode', episode['name'])
+    card.setProperty('episode', episode.get('title') or episode['name'])
     card.setProperty('image', episode.get('image') or '')
     card.show()
     return card

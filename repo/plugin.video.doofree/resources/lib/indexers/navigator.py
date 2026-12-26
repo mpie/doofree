@@ -3,7 +3,7 @@
 import os, sys, xbmcaddon
 from urllib.parse import quote_plus
 
-from resources.lib.tools import bookmarks, control, remote_config, views
+from resources.lib.tools import bookmarks, control, remote_config, series, views
 
 sysaddon = sys.argv[0]
 syshandle = int(sys.argv[1])
@@ -15,6 +15,8 @@ queueMenu = 'Queue'
 def root():
     if bookmarks.continue_watching(1):
         add_directory_item('Continue watching', 'continueWatching', 'home_continue.png', 'DefaultInProgressShows.png')
+    if series.all_series():
+        add_directory_item('My series', 'mySeries', 'home_series.png', 'DefaultTVShows.png')
     add_directory_item('Live TV', 'thaiLiveTV', 'home_live.png', 'DefaultMovies.png')
     add_directory_item('Shows', 'thaiShows', 'home_shows.png', 'DefaultMovies.png',
                        context_items=[('DooFree: clear all resume points',
@@ -28,9 +30,12 @@ LIST = {'skin.estuary': 55, 'skin.confluence': 50}
 
 
 def end_directory(view=LIST, cache=True):
-    control.content(syshandle, 'addons')
+    # As 'addons' a list gets install icons; without a type it shows the artwork.
+    content = 'addons' if view is WALL else ''
+    if content:
+        control.content(syshandle, content)
     control.directory(syshandle, cacheToDisc=cache)
-    views.set_view('addons', view)
+    views.set_view(content, view)
 
 
 def add_directory_item(name, query, thumb, icon, context=None, queue=False, is_action=True, is_folder=True,
@@ -40,7 +45,7 @@ def add_directory_item(name, query, thumb, icon, context=None, queue=False, is_a
     except:
         pass
     url = '%s?action=%s' % (sysaddon, query) if is_action else query
-    thumb = os.path.join(artPath, thumb) if not artPath == None else icon
+    thumb = os.path.join(artPath, thumb) if artPath and thumb else icon
     cm = []
     if queue:
         cm.append((queueMenu, 'RunPlugin(%s?action=queueItem)' % sysaddon))
@@ -70,7 +75,10 @@ def thai_live_tv():
         return
 
     for channel in channels:
-        image = channel.get('image') or 'DefaultMovies.png'
+        # 'logo' came with 5.6.0; a channel added later may name one we do not have.
+        image = channel.get('logo') or ''
+        if not os.path.isfile(os.path.join(artPath, image)):
+            image = channel.get('image') or 'DefaultMovies.png'
         query = 'playThaiLiveTV&url=%s&name=%s&image=%s' % (
             quote_plus(channel['url']),
             quote_plus(channel.get('title') or channel['name']),

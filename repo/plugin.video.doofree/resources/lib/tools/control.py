@@ -29,6 +29,10 @@ item = xbmcgui.ListItem
 
 directory = xbmcplugin.endOfDirectory
 
+sortMethod = xbmcplugin.addSortMethod
+SORT_UNSORTED = xbmcplugin.SORT_METHOD_UNSORTED
+SORT_LABEL = xbmcplugin.SORT_METHOD_LABEL
+
 content = xbmcplugin.setContent
 
 property = xbmcplugin.setProperty

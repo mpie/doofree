@@ -1,61 +1,70 @@
 {
   "schema": 1,
   "updated": "2026-09-02",
-  "_comment": "Live channels and show categories for the DooFree addon. The addon fetches this file at runtime and caches it for a few hours, so editing and pushing it here is enough to fix a dead channel - no addon release, and viewers do not have to update. Keep the schema number as it is; the addon ignores a file it does not understand and falls back to the copy shipped inside the addon. 'name' is the label in the menu, 'title' is what shows while playing (optional, defaults to name), 'image' is an artwork filename from resources/media/doofree.",
+  "_comment": "Live channels and show categories for the DooFree addon. The addon fetches this file at runtime and caches it for a few hours, so editing and pushing it here is enough to fix a dead channel - no addon release, and viewers do not have to update. Keep the schema number as it is; the addon ignores a file it does not understand and falls back to the copy shipped inside the addon. 'name' is the label in the menu, 'title' is what shows while playing (optional, defaults to name), 'image' is an artwork filename from resources/media/doofree; 'logo' is the newer artwork, used from addon 5.6.0 on.",
   "live": [
     {
       "name": "ONE",
       "title": "ONE_HD",
       "url": "https://live-gm.thaimomo.com/live-as/chone-3/playlist.m3u8",
-      "image": "ch1hd.png"
+      "image": "ch1hd.png",
+      "logo": "live_one.png"
     },
     {
       "name": "3HD",
       "title": "3HD",
       "url": "https://live-gm.thaimomo.com/live-as/ch3hd-3/playlist.m3u8",
-      "image": "ch3hd.png"
+      "image": "ch3hd.png",
+      "logo": "live_3hd.png"
     },
     {
       "name": "PPTV",
       "title": "PPTV",
       "url": "https://live-gm.thaimomo.com/live-as/chpptv-3/playlist.m3u8",
-      "image": "ch3sd.png"
+      "image": "ch3sd.png",
+      "logo": "live_pptv.png"
     },
     {
       "name": "GMM",
       "title": "3Family",
       "url": "https://live-gm.thaimomo.com/live-as/chgmmchannel-3/playlist.m3u8",
-      "image": "ch3family.png"
+      "image": "ch3family.png",
+      "logo": "live_gmm.png"
     },
     {
       "name": "5HD",
       "title": "5HD",
       "url": "https://live-gm.thaimomo.com/live-as/ch5hd-1/playlist.m3u8",
-      "image": "ch5hd.png"
+      "image": "ch5hd.png",
+      "logo": "live_5hd.png"
     },
     {
       "name": "7HD",
       "title": "7HD",
       "url": "https://live-gm.thaimomo.com/live-as/ch7hd-3/playlist.m3u8",
-      "image": "ch7hd.png"
+      "image": "ch7hd.png",
+      "logo": "live_7hd.png"
     },
     {
       "name": "8HD",
       "title": "8HD",
       "url": "https://live-gm.thaimomo.com/live-as/cheight-3/playlist.m3u8",
-      "image": "ch8hd.png"
+      "image": "ch8hd.png",
+      "logo": "live_8hd.png"
     },
     {
       "name": "Workpoint",
       "title": "WORKPOINT",
       "url": "https://live-gm.thaimomo.com/live-as/chworkpointt-3/playlist.m3u8",
-      "image": "chworkpoint.png"
+      "image": "chworkpoint.png",
+      "logo": "live_workpoint.png"
     },
     {
       "name": "TNN",
       "title": "TNN",
       "url": "https://live-gm.thaimomo.com/live-as/chtnn24-2/playlist.m3u8",
-      "image": "DefaultMovies.png"
+      "image": "DefaultMovies.png",
+      "logo": "live_tnn.png"
     }
   ],
   "categories": [

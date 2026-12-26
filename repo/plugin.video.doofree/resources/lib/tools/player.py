@@ -53,7 +53,7 @@ class player(xbmc.Player):
         control.playlist.clear()
         self.play(url, self._list_item(name, url, image))
 
-    def playStream(self, name, url, image, resume_url=None, show='', find_next=None, ask=True):
+    def playStream(self, name, url, image, resume_url=None, show='', find_next=None, ask=True, title=None):
         """Play a film or episode, offering to resume where it was stopped.
 
         `find_next` looks up the episode after this one. Returns that episode
@@ -77,7 +77,7 @@ class player(xbmc.Player):
             if choice:
                 offset = bookmarks.resume_offset(position)
 
-        item = self._list_item(name, url, image)
+        item = self._list_item(title or name, url, image)
         if offset:
             # ResumeTime/TotalTime is what Kodi's own player reads; the explicit
             # seek in _monitor covers the streams where it is ignored.
@@ -193,6 +193,7 @@ class player(xbmc.Player):
                     break
 
         bookmarks.clear(self.resume_url)
+        bookmarks.set_watched(self.resume_url)
         following = lookup.wait()
         if not following:
             return None

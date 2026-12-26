@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.doofree" version="5.5.2" name="DooFree" provider-name="Mpie">
+<addon id="plugin.video.doofree" version="5.6.0" name="DooFree" provider-name="Mpie">
     <requires>
         <import addon="xbmc.python" version="3.0.0" />
         <import addon="xbmc.addon" version="17.9.910" />
@@ -7,6 +7,7 @@
     <extension point="xbmc.python.pluginsource" library="default.py">
         <provides>video</provides>
     </extension>
+    <extension point="xbmc.service" library="service.py" />
     <extension point="xbmc.addon.metadata">
         <reuselanguageinvoker>false</reuselanguageinvoker>
         <summary lang="en">Free as in beer :)</summary>
@@ -25,7 +26,7 @@
             <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
         </assets>
         <news>
-            V5.5.2 - Episodes are no longer listed twice after you stop watching.
+            My series with NEW badge, channel logos, clearer episode rows with progress and watched tick, option to open DooFree when Kodi starts
         </news>
     </extension>
 </addon>

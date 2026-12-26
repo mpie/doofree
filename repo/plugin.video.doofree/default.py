@@ -107,6 +107,21 @@ elif action == 'continueWatching':
     from resources.lib.indexers import thai
     thai.thai().continue_watching()
 
+elif action == 'mySeries':
+    from resources.lib.indexers import thai
+    thai.thai().my_series()
+
+elif action == 'toggleSeries':
+    from resources.lib.indexers import thai
+    thai.thai().toggle_series(showid, name or '', image or '', catid or '')
+
+elif action == 'setWatched':
+    from resources.lib.tools import bookmarks, control
+    bookmarks.set_watched(url, select == '1')
+    if select == '1':
+        bookmarks.clear(url)
+    control.refresh()
+
 elif action == 'clearShow':
     from resources.lib.tools import bookmarks, control
     bookmarks.clear_show(url)
