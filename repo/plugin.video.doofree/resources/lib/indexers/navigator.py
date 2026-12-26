@@ -17,13 +17,17 @@ def root():
     add_directory_item('Shows', 'thaiShows', 'root_thaishows.png', 'DefaultMovies.png',
                        context_items=[('DooFree: clear all resume points',
                                        'RunPlugin(%s?action=clearAllResume)' % sysaddon)])
-    end_directory()
+    end_directory(WALL)
 
 
-def end_directory():
+WALL = {'skin.estuary': 500, 'skin.confluence': 500}
+LIST = {'skin.estuary': 55, 'skin.confluence': 50}
+
+
+def end_directory(view=LIST):
     control.content(syshandle, 'addons')
     control.directory(syshandle, cacheToDisc=True)
-    views.set_view('addons', {'skin.estuary': 500, 'skin.confluence': 500})
+    views.set_view('addons', view)
 
 
 def add_directory_item(name, query, thumb, icon, context=None, queue=False, is_action=True, is_folder=True,
