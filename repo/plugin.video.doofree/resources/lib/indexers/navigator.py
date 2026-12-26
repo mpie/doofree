@@ -18,12 +18,12 @@ def root():
                        context_items=[('DooFree: clear all resume points',
                                        'RunPlugin(%s?action=clearAllResume)' % sysaddon)])
     end_directory()
-    views.set_view('movies', {'skin.estuary': 500, 'skin.confluence': 500})
 
 
 def end_directory():
     control.content(syshandle, 'addons')
     control.directory(syshandle, cacheToDisc=True)
+    views.set_view('addons', {'skin.estuary': 500, 'skin.confluence': 500})
 
 
 def add_directory_item(name, query, thumb, icon, context=None, queue=False, is_action=True, is_folder=True,
