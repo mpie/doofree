@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-    <addon id="plugin.video.doofree" version="5.5.1" name="DooFree" provider-name="Mpie">
+    <addon id="plugin.video.doofree" version="5.5.2" name="DooFree" provider-name="Mpie">
         <requires>
             <import addon="xbmc.python" version="3.0.0" />
             <import addon="xbmc.addon" version="17.9.910" />
@@ -26,7 +26,7 @@
                 <screenshot>resources/screenshots/screenshot-03.jpg</screenshot>
             </assets>
             <news>
-                V5.5.1 - New logo. New in 5.5: Continue watching on the start screen, the next episode plays automatically (can be turned off in the settings) and your position is saved while you watch.
+                V5.5.2 - Episodes are no longer listed twice after you stop watching.
             </news>
         </extension>
     </addon>

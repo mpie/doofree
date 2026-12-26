@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 
-import sys, re, json, urllib
+import sys, re, json, time, urllib
 from urllib.parse import parse_qsl, urljoin, urlparse
 
 try:
     action = dict(parse_qsl(sys.argv[2].replace('?', '')))['action']
 except:
     action = None
+
+import xbmc
 
 from resources.lib.tools import bookmarks, client, control, player, views
 
@@ -29,6 +31,10 @@ def _quote(value):
 
 # How far back to look for the next episode; the site lists ten per page.
 MAX_LOOKUP_PAGES = 40
+
+
+# When a list with resume times was last built, shared between plugin runs.
+LISTED_AT = 'doofree.listed_at'
 
 
 def episode_number(name):
@@ -213,6 +219,7 @@ class thai:
             control.directory(syshandle, succeeded=False)
             return
 
+        control.window.setProperty(LISTED_AT, str(time.time()))
         for episode in self.list:
             name = episode['name']
             page_url = episode['page_url']
@@ -277,8 +284,28 @@ class thai:
                 find_next=lambda: self.next_episode(page_url, title, image), ask=ask)
             ask = False
 
-        # Show the new resume times when the viewer is back in one of our lists.
-        if control.infoLabel('Container.FolderPath').startswith(sysaddon):
+        self.refresh_resume_times()
+
+    def refresh_resume_times(self):
+        """Reload the list the viewer returns to, unless Kodi already did.
+
+        Kodi reloads the list itself when the video closes. A second reload at the
+        same moment gets merged with it, and every episode shows up twice - so
+        wait for Kodi to finish, and only reload when it read the old times.
+        """
+        stored, monitor = time.time(), xbmc.Monitor()
+        quiet = 0
+        for _ in range(60):
+            if monitor.waitForAbort(0.25):
+                return
+            quiet = 0 if control.condVisibility('Container.IsUpdating') else quiet + 1
+            if quiet >= 6:
+                break
+        else:
+            return
+        if not control.infoLabel('Container.FolderPath').startswith(sysaddon):
+            return
+        if float(control.window.getProperty(LISTED_AT) or 0) < stored:
             control.refresh()
 
     def resolve(self, url):
@@ -297,6 +324,7 @@ class thai:
     def continue_watching(self):
         """Every show that was left halfway, latest first."""
         syshandle = int(sys.argv[1])
+        control.window.setProperty(LISTED_AT, str(time.time()))
         for entry in bookmarks.continue_watching():
             number = episode_number(entry['name'])
             left = int((entry['duration'] - entry['position']) // 60)
